@@ -31,6 +31,7 @@ class DoodleEnemy(
     private var explosionTimer = 0f
 
     private var initialX = x
+    private var initialY = y
     private var timeAlive = 0f
     var projectileX = -100f
     var projectileY = -100f
@@ -38,6 +39,7 @@ class DoodleEnemy(
 
     init {
         initialX = x
+        initialY = y
     }
 
     fun rect(): RectF {
@@ -68,7 +70,7 @@ class DoodleEnemy(
             }
             EnemyType.BEE -> {
                 x = initialX + sin(timeAlive * 2.5f) * 90f
-                y += sin(timeAlive * 5f) * 1.5f
+                y = initialY + sin(timeAlive * 5f) * 12f
             }
             EnemyType.UFO -> {
                 // Shoot projectile periodically
@@ -81,6 +83,9 @@ class DoodleEnemy(
             else -> {}
         }
 
+        // Keep oscillating enemies inside the visible playfield.
+        x = x.coerceIn(0f, (screenWidth - width).coerceAtLeast(0f))
+
         // Projectile update
         if (projectileActive) {
             projectileY += 280f * deltaTime
@@ -88,6 +93,12 @@ class DoodleEnemy(
                 projectileActive = false
             }
         }
+    }
+
+    fun shiftWorldDown(amount: Float) {
+        y += amount
+        initialY += amount
+        if (projectileActive) projectileY += amount
     }
 
     fun defeat() {

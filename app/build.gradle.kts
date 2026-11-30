@@ -6,6 +6,10 @@ android {
     namespace = "com.anime.music.doodlejumpastro"
     compileSdk = 37
 
+    androidResources {
+        noCompress += "wav"
+    }
+
     defaultConfig {
         applicationId = "com.anime.music.doodlejumpastro"
         minSdk = 26

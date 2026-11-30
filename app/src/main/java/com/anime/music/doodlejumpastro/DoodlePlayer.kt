@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
 import kotlin.math.min
+import kotlin.math.exp
 
 class DoodlePlayer(
     private val idle: Bitmap?,
@@ -86,7 +87,8 @@ class DoodlePlayer(
         }
 
         if (!leftPressed && !rightPressed) {
-            velocityX *= 0.85f
+            // Time-based damping keeps horizontal movement consistent at 30/60/120 Hz.
+            velocityX *= exp(-10f * dt)
         }
 
         velocityX = velocityX.coerceIn(-moveSpeed, moveSpeed)
@@ -104,10 +106,14 @@ class DoodlePlayer(
         }
 
         if (isJetpackFlightActive) {
-            velocityY = -1300f // Continuous full-time upward jetpack flight
+            velocityY = -1300f // Continuous full-time jetpack flight
         } else if (jetpackTimer > 0f) {
-            jetpackTimer -= dt
-            velocityY = -1500f // Rocket boost upward from powerup
+            jetpackTimer = (jetpackTimer - dt).coerceAtLeast(0f)
+            if (jetpackTimer > 0f) {
+                velocityY = -1500f // Rocket boost upward while the timer is active
+            } else {
+                velocityY += gravity * dt
+            }
         } else {
             velocityY += gravity * dt
         }

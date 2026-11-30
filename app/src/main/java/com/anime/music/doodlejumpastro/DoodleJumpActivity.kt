@@ -36,21 +36,30 @@ class DoodleJumpActivity : Activity() {
         super.onResume()
         if (::gameView.isInitialized) {
             gameView.resumeGame()
+            gameView.resumeAudio()
         }
     }
 
     override fun onPause() {
         if (::gameView.isInitialized) {
             gameView.pauseGame()
+            gameView.pauseAudio()
         }
         super.onPause()
     }
 
+    override fun onDestroy() {
+        if (::gameView.isInitialized) gameView.releaseAudio()
+        super.onDestroy()
+    }
+
     override fun onBackPressed() {
         if (::gameView.isInitialized) {
-            if (gameView.gameState == DoodleGameState.PLAYING) {
-                gameView.pauseGame()
-                return
+            when (gameView.gameState) {
+                DoodleGameState.PLAYING -> { gameView.pauseGame(); return }
+                DoodleGameState.PAUSED, DoodleGameState.READY, DoodleGameState.SETTINGS -> { gameView.returnToHome(); return }
+                DoodleGameState.HOME -> { super.onBackPressed(); return }
+                DoodleGameState.GAME_OVER -> { gameView.returnToHome(); return }
             }
         }
         super.onBackPressed()

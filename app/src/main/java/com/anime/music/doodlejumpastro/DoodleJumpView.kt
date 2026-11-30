@@ -30,7 +30,7 @@ object AssetUsageTracker {
 
 class DoodleJumpView(context: Context) : View(context) {
 
-    var gameState = DoodleGameState.READY
+    var gameState = DoodleGameState.HOME
         private set
     
     private var screenWidth = 0f
@@ -41,6 +41,7 @@ class DoodleJumpView(context: Context) : View(context) {
         private set
 
     private val sharedPrefs = context.getSharedPreferences("doodle_jump_save", Context.MODE_PRIVATE)
+    private val audio = DoodleAudio(context)
 
     // Economy (Persistent)
     private var coinCount = 0
@@ -48,6 +49,8 @@ class DoodleJumpView(context: Context) : View(context) {
     private var heartCount = 0
     private var shieldCount = 0
     private var jetpackCount = 0
+    private var gemsSpawnedThisRun = 0
+    private var jetpackActivateRect = RectF()
 
     // World & Scoring
     private var worldOffset = 0f
@@ -73,6 +76,7 @@ class DoodleJumpView(context: Context) : View(context) {
 
     // Bitmaps (66 Total)
     private var backgroundCity: Bitmap? = null
+    private var menuSpaceBackground: Bitmap? = null
     private var backgroundMountain: Bitmap? = null
     private var moonBm: Bitmap? = null
     private var cloudLargeBm: Bitmap? = null
@@ -131,6 +135,18 @@ class DoodleJumpView(context: Context) : View(context) {
     private var hardRect = RectF()
     private var ultraRect = RectF()
     private var continueRect = RectF()
+    private var musicToggleRect = RectF()
+    private var effectsToggleRect = RectF()
+    private var homePlayRect = RectF()
+    private var homeShopRect = RectF()
+    private var homeSettingsRect = RectF()
+    private var homeExitRect = RectF()
+    private var settingsBackRect = RectF()
+    private var settingsMusicRect = RectF()
+    private var settingsEffectsRect = RectF()
+    private var readyStartRect = RectF()
+    private var readyBackRect = RectF()
+    private var gameOverHomeRect = RectF()
 
     private var resumeBtnRect = RectF()
     private var restartPauseBtnRect = RectF()
@@ -206,6 +222,7 @@ class DoodleJumpView(context: Context) : View(context) {
     private fun loadAllAssets() {
         // Environment & Decoration (14)
         backgroundCity = loadBitmap("doodle_jump/environment/space_city.png")
+        menuSpaceBackground = loadBitmap("doodle_jump/environment/menu_space.png")
         backgroundMountain = loadBitmap("doodle_jump/environment/mountain.png")
         moonBm = loadBitmap("doodle_jump/environment/moon.png")
         cloudLargeBm = loadBitmap("doodle_jump/environment/cloud_large.png")
@@ -289,13 +306,33 @@ class DoodleJumpView(context: Context) : View(context) {
         devButtonRect.set(w - 110f, 15f, w - 20f, 55f)
         pauseButtonRect.set(w - 110f, 65f, w - 20f, 105f)
         backButtonRect.set(20f, 15f, 110f, 55f)
+        jetpackActivateRect.set(w - 155f, 178f, w - 20f, 230f)
         shopButtonRect.set(20f, 120f, 150f, 170f)
-        val bw = w * 0.68f; val bh = 54f; val bs = 14f; val sy = h * 0.5f; val sx = (w - bw) / 2f
+        val bw = w * 0.68f; val bh = (h * 0.052f).coerceIn(48f, 64f); val bs = (h * 0.012f).coerceIn(10f, 16f); val sy = h * 0.47f; val sx = (w - bw) / 2f
         easyRect.set(sx, sy, sx + bw, sy + bh)
         normalRect.set(sx, sy + bh + bs, sx + bw, sy + bh + bs + bh)
         hardRect.set(sx, sy + (bh + bs) * 2, sx + bw, sy + (bh + bs) * 2 + bh)
         ultraRect.set(sx, sy + (bh + bs) * 3, sx + bw, sy + (bh + bs) * 3 + bh)
         continueRect.set(w * 0.25f, h * 0.65f, w * 0.75f, h * 0.75f)
+        val audioW = w * 0.38f
+        musicToggleRect.set(w * 0.08f, h * 0.91f, w * 0.08f + audioW, h * 0.91f + 52f)
+        effectsToggleRect.set(w * 0.54f, h * 0.91f, w * 0.54f + audioW, h * 0.91f + 52f)
+
+        val homeButtonW = w * 0.66f
+        val homeButtonH = (h * 0.062f).coerceIn(58f, 86f)
+        val homeButtonX = (w - homeButtonW) / 2f
+        val homeGap = (h * 0.018f).coerceIn(14f, 24f)
+        val homeTop = h * 0.49f
+        homePlayRect.set(homeButtonX, homeTop, homeButtonX + homeButtonW, homeTop + homeButtonH)
+        homeShopRect.set(homeButtonX, homeTop + homeButtonH + homeGap, homeButtonX + homeButtonW, homeTop + (homeButtonH + homeGap) * 2f)
+        homeSettingsRect.set(homeButtonX, homeTop + (homeButtonH + homeGap) * 2f, homeButtonX + homeButtonW, homeTop + (homeButtonH + homeGap) * 3f)
+        homeExitRect.set(homeButtonX, homeTop + (homeButtonH + homeGap) * 3f, homeButtonX + homeButtonW, homeTop + (homeButtonH + homeGap) * 4f)
+        settingsBackRect.set(w * 0.18f, h * 0.78f, w * 0.82f, h * 0.85f)
+        settingsMusicRect.set(w * 0.14f, h * 0.42f, w * 0.86f, h * 0.50f)
+        settingsEffectsRect.set(w * 0.14f, h * 0.54f, w * 0.86f, h * 0.62f)
+        readyStartRect.set(w * 0.18f, h * 0.80f, w * 0.82f, h * 0.87f)
+        readyBackRect.set(w * 0.18f, h * 0.89f, w * 0.82f, h * 0.95f)
+        gameOverHomeRect.set(w * 0.30f, h * 0.71f, w * 0.70f, h * 0.80f)
 
         // Pause Menu Buttons
         val menuW = w * 0.5f; val menuH = 70f; val menuX = (w - menuW) / 2f
@@ -303,10 +340,12 @@ class DoodleJumpView(context: Context) : View(context) {
         restartPauseBtnRect.set(menuX, h * 0.58f, menuX + menuW, h * 0.58f + menuH)
 
         startNewGame()
+        gameState = DoodleGameState.HOME
     }
 
     private fun startNewGame() {
         score = 0; starBonusScore = 0; worldOffset = 0f; maxHeightReached = 0f; isContinuePromptActive = false
+        gemsSpawnedThisRun = 0
         platforms.clear(); items.clear(); enemies.clear(); decorations.clear()
         player.applyDifficulty(selectedDifficulty); player.isJetpackFlightActive = isJetpackModeActive
         player.x = screenWidth / 2f - player.width / 2f; player.y = screenHeight * 0.7f
@@ -314,6 +353,16 @@ class DoodleJumpView(context: Context) : View(context) {
         generateInitialPlatforms(); generateInitialDecorations()
         gameState = DoodleGameState.READY
         lastFrameTime = System.nanoTime()
+    }
+
+    fun returnToHome() {
+        leftPressed = false
+        rightPressed = false
+        isContinuePromptActive = false
+        isShopActive = false
+        gameState = DoodleGameState.HOME
+        lastFrameTime = 0L
+        invalidate()
     }
 
     private fun generateInitialDecorations() {
@@ -335,6 +384,31 @@ class DoodleJumpView(context: Context) : View(context) {
             )
         )
         repeat(12) { generateNextReachablePlatform(platforms.last()) }
+
+        // Three guaranteed gems per run, placed on separate early reachable platforms.
+        // Extra gems can still appear later as rare random drops.
+        listOf(2, 6, 10).forEach { platformIndex ->
+            val platform = platforms.getOrNull(platformIndex) ?: return@forEach
+            // Replace any random drop on these guaranteed-gem platforms to avoid stacked pickups.
+            items.removeAll { existing ->
+                existing.y in (platform.y - 45f)..(platform.y - 25f) &&
+                    existing.x < platform.x + platform.width &&
+                    existing.x + existing.width > platform.x
+            }
+            gemBm?.let { bitmap ->
+                items.add(
+                    DoodleItem(
+                        platform.x + (platform.width - 32f) / 2f,
+                        platform.y - 38f,
+                        32f,
+                        32f,
+                        ItemType.GEM,
+                        listOf(bitmap)
+                    )
+                )
+                gemsSpawnedThisRun++
+            }
+        }
     }
 
     private fun generateNextReachablePlatform(prev: DoodlePlatform) {
@@ -345,8 +419,12 @@ class DoodleJumpView(context: Context) : View(context) {
         val flightT = (v0 + sqrt(max(0f, v0 * v0 - 2f * g * gap))) / g
         val reach = diff.moveSpeed * flightT * 0.8f
         val pw = (diff.minPlatformWidth + random.nextFloat() * (diff.maxPlatformWidth - diff.minPlatformWidth)).coerceIn(80f, screenWidth * 0.5f)
-        val minX = max(0f, prev.x + prev.width / 2f - reach - pw); val maxX = min(screenWidth - pw, prev.x + prev.width / 2f + reach)
-        val newX = if (minX < maxX) minX + random.nextFloat() * (maxX - minX) else (screenWidth - pw) / 2f
+        // Reachability is based on platform centers, not their left edges.
+        // The old bounds added half a platform width to the horizontal jump range.
+        val previousCenter = prev.x + prev.width / 2f
+        val minX = max(0f, previousCenter - reach - pw / 2f)
+        val maxX = min(screenWidth - pw, previousCenter + reach - pw / 2f)
+        val newX = if (minX <= maxX) minX + random.nextFloat() * (maxX - minX) else (screenWidth - pw) / 2f
 
         val pts = PlatformType.entries
         val idx = when { maxHeightReached < 1000f -> random.nextInt(4); maxHeightReached < 2000f -> 4 + random.nextInt(4); maxHeightReached < 3000f -> 8 + random.nextInt(4); maxHeightReached < 4000f -> 12 + random.nextInt(6); else -> random.nextInt(pts.size) }
@@ -379,7 +457,7 @@ class DoodleJumpView(context: Context) : View(context) {
                     listOfNotNull(rocketBm)
                 )
             )
-            else if (r < 0.15f) items.add(
+            else if (r < 0.128f) items.add(
                 DoodleItem(
                     newX + (pw - 34f) / 2f,
                     newY - 30f,
@@ -389,7 +467,7 @@ class DoodleJumpView(context: Context) : View(context) {
                     listOfNotNull(shieldBm)
                 )
             )
-            else if (r < 0.18f) items.add(
+            else if (r < 0.136f) items.add(
                 DoodleItem(
                     newX + (pw - 34f) / 2f,
                     newY - 30f,
@@ -407,11 +485,11 @@ class DoodleJumpView(context: Context) : View(context) {
     private fun spawnCollectible(p: DoodlePlatform) {
         val r = random.nextFloat(); val type: ItemType; val bms: List<Bitmap>
         when {
-            r < 0.5f -> { type = ItemType.COIN; bms = coinBitmaps }
-            r < 0.65f -> { type = ItemType.GEM; bms = listOfNotNull(gemBm) }
-            r < 0.8f -> { type = ItemType.HEART; bms = listOfNotNull(heartBm) }
-            r < 0.9f -> { type = ItemType.STAR; bms = listOfNotNull(starBm) }
-            r < 0.96f -> { type = ItemType.STAR_2; bms = listOfNotNull(star2Bm) }
+            r < 0.75f -> { type = ItemType.COIN; bms = coinBitmaps } // COMMON
+            r < 0.775f -> { type = ItemType.GEM; bms = listOfNotNull(gemBm); gemsSpawnedThisRun++ } // EPIC (extra drops)
+            r < 0.79f -> { type = ItemType.HEART; bms = listOfNotNull(heartBm) } // EPIC
+            r < 0.91f -> { type = ItemType.STAR; bms = listOfNotNull(starBm) }
+            r < 0.97f -> { type = ItemType.STAR_2; bms = listOfNotNull(star2Bm) }
             else -> { type = ItemType.STAR_SPECIAL; bms = listOfNotNull(starSpecialBm) }
         }
         if (bms.isNotEmpty()) items.add(
@@ -441,9 +519,11 @@ class DoodleJumpView(context: Context) : View(context) {
 
     fun setSelectedDifficulty(difficulty: DoodleDifficulty) {
         selectedDifficulty = difficulty
+        // Load this difficulty's record before saving, otherwise the previous
+        // difficulty's high score could overwrite the newly selected record.
+        highScore = sharedPrefs.getInt(selectedDifficulty.prefKeyHighScore, 0)
         savePersistentData()
         if (::player.isInitialized) player.applyDifficulty(selectedDifficulty)
-        highScore = sharedPrefs.getInt(selectedDifficulty.prefKeyHighScore, 0)
     }
 
     private fun showNotification(text: String, important: Boolean = false) {
@@ -465,10 +545,15 @@ class DoodleJumpView(context: Context) : View(context) {
 
         player.update(dt, screenWidth, leftPressed, rightPressed)
         platforms.forEach { it.update(dt) }; items.forEach { it.update(dt) }; enemies.forEach { it.update(dt, screenWidth) }
-        checkCollisions(oldBottom); updateCamera(); generatePlatformsAbove(); removeOldEntities(); checkGameOver()
+        checkCollisions(oldBottom, dt)
+        updateCamera()
+        refreshScoreAndBest()
+        generatePlatformsAbove()
+        removeOldEntities()
+        checkGameOver()
     }
 
-    private fun checkCollisions(oldBottom: Float) {
+    private fun checkCollisions(oldBottom: Float, dt: Float) {
         val pRect = player.rect(); val currentBottom = pRect.bottom
 
         // Skip dangerous collisions if invincible
@@ -476,9 +561,19 @@ class DoodleJumpView(context: Context) : View(context) {
 
         val itIter = items.iterator(); while (itIter.hasNext()) {
             val i = itIter.next(); if (!i.active || i.collected) continue
-            if (player.hasMagnet) { val dx = (player.x + 32) - (i.x + 16); val dy = (player.y + 32) - (i.y + 16); if (abs(dx) < 300 && abs(dy) < 300) { i.x += dx * 0.1f; i.y += dy * 0.1f } }
+            if (player.hasMagnet) {
+                val dx = (player.x + player.width / 2f) - (i.x + i.width / 2f)
+                val dy = (player.y + player.height / 2f) - (i.y + i.height / 2f)
+                if (abs(dx) < 300f && abs(dy) < 300f) {
+                    // Exponential-style attraction with a frame-rate-independent step.
+                    val attraction = (dt * 6f).coerceIn(0f, 1f)
+                    i.x += dx * attraction
+                    i.y += dy * attraction
+                }
+            }
             if (RectF.intersects(pRect, i.rect())) {
                 i.collected = true; i.active = false
+                audio.play(if (i.type == ItemType.COIN || i.type == ItemType.STAR || i.type == ItemType.STAR_2 || i.type == ItemType.STAR_SPECIAL) "collect" else "powerup")
                 when (i.type) {
                     ItemType.COIN -> {
                         coinCount++
@@ -518,12 +613,13 @@ class DoodleJumpView(context: Context) : View(context) {
                         AssetUsageTracker.record("doodle_jump/powerups/spring.png")
                     }
                     ItemType.ROCKET -> {
-                        if (isJetpackModeActive) {
-                            player.activateJetpack(3f)
+                        if (!isJetpackModeActive && jetpackCount == 0 && player.jetpackTimer <= 0f) {
+                            player.activateJetpack(4f)
+                            showNotification("JETPACK ACTIVATED! 🚀", true)
                         } else {
                             jetpackCount++
                             savePersistentData()
-                            showNotification("JETPACK STORED 🚀", true)
+                            showNotification("JETPACK STORED — x$jetpackCount 🚀", true)
                         }
                         AssetUsageTracker.record("doodle_jump/powerups/rocket_powerup.png")
                     }
@@ -546,20 +642,14 @@ class DoodleJumpView(context: Context) : View(context) {
             }
         }
         if (!player.isJetpackFlightActive && player.jetpackTimer <= 0f && !isInvincible) {
-            // Auto-activate Jetpack from inventory if falling and have one
-            if (player.isFalling() && jetpackCount > 0 && !isJetpackModeActive) {
-                jetpackCount--
-                savePersistentData()
-                player.activateJetpack(4f)
-                showNotification("JETPACK ACTIVATED! 🚀", true)
-            }
-
             for (e in enemies) { if (!e.active || e.isDefeated) continue
                 if (RectF.intersects(pRect, e.rect())) {
                     if (player.isFalling() && pRect.bottom < e.y + e.height * 0.5f) {
                         e.defeat(); player.bounce(); AssetUsageTracker.record("doodle_jump/effects/explosion.png")
                     } else if (player.hasShield) {
-                        e.defeat(); player.hasShield = false; AssetUsageTracker.record("doodle_jump/effects/explosion.png")
+                        // The active shield protects for its full timer, including repeated hits.
+                        e.defeat()
+                        AssetUsageTracker.record("doodle_jump/effects/explosion.png")
                     } else if (shieldCount > 0) {
                         // Auto-activate Shield from inventory
                         shieldCount--
@@ -568,17 +658,23 @@ class DoodleJumpView(context: Context) : View(context) {
                         player.activateShield(10f)
                         showNotification("SHIELD DEPLOYED! 🛡️", true)
                         AssetUsageTracker.record("doodle_jump/effects/explosion.png")
-                    } else triggerDeath()
+                    } else {
+                        triggerDeath()
+                        return
+                    }
                 } else if (e.projectileActive && RectF.intersects(pRect, e.projectileRect())) {
                     e.projectileActive = false
-                    if (player.hasShield) player.hasShield = false 
-                    else if (shieldCount > 0) {
+                    if (player.hasShield) {
+                        // An active shield remains active for its full duration.
+                    } else if (shieldCount > 0) {
                         shieldCount--
                         savePersistentData()
                         player.activateShield(10f)
                         showNotification("SHIELD DEPLOYED! 🛡️", true)
+                    } else {
+                        triggerDeath()
+                        return
                     }
-                    else triggerDeath()
                 }
             }
         }
@@ -588,6 +684,7 @@ class DoodleJumpView(context: Context) : View(context) {
                 if (pRect.right > p.x && pRect.left < p.x + p.width && oldBottom <= p.y && currentBottom >= p.y) {
                     player.y = p.y - player.height * 0.95f // Correct position to exactly on top
                     player.bounce()
+                    audio.play("jump")
                     if (p.isDisappearingCloud()) { p.active = false; AssetUsageTracker.record("doodle_jump/platforms/platform_cloud_01.png") }
                     AssetUsageTracker.record("doodle_jump/platforms/platform_${p.type.name.lowercase()}.png"); break
                 }
@@ -595,12 +692,17 @@ class DoodleJumpView(context: Context) : View(context) {
         }
     }
 
-    private fun triggerDeath() {
-        if (gameState != DoodleGameState.PLAYING || isContinuePromptActive) return
+    /**
+     * Applies exactly one death/revive transaction.
+     * Returns true when the collision loop must stop for this frame.
+     */
+    private fun triggerDeath(): Boolean {
+        if (gameState != DoodleGameState.PLAYING || isContinuePromptActive) return true
+
         if (player.invincibleTimer > 0f) {
-            // Safety: If somehow triggered while invincible, reposition if falling
+            // Safety: if the player somehow falls out while invincible, restore them once.
             if (player.y > screenHeight) findSafeRevivePlatform()
-            return
+            return true
         }
 
         if (heartCount > 0) {
@@ -608,13 +710,18 @@ class DoodleJumpView(context: Context) : View(context) {
             savePersistentData()
             findSafeRevivePlatform()
             player.setInvincibility(3f)
-            return
+            showNotification("EXTRA LIFE USED ❤️", true)
+            return true
         }
+
         if (gemCount > 0) {
             isContinuePromptActive = true
-            return
+            return true
         }
+
         gameState = DoodleGameState.GAME_OVER
+        audio.play("game_over")
+        return true
     }
 
     private fun findSafeRevivePlatform() {
@@ -636,6 +743,14 @@ class DoodleJumpView(context: Context) : View(context) {
         }
     }
 
+    private fun refreshScoreAndBest() {
+        score = (maxHeightReached / 10f * selectedDifficulty.scrollSpeedMultiplier).toInt() + starBonusScore
+        if (score > highScore) {
+            highScore = score
+            savePersistentData()
+        }
+    }
+
     private fun updateCamera() {
         val cameraLine = screenHeight * 0.38f
         if (player.y < cameraLine) {
@@ -643,13 +758,12 @@ class DoodleJumpView(context: Context) : View(context) {
             player.y += difference
             for (platform in platforms) platform.y += difference
             for (item in items) item.y += difference
-            for (enemy in enemies) { enemy.y += difference; if (enemy.projectileActive) enemy.projectileY += difference }
+            for (enemy in enemies) enemy.shiftWorldDown(difference)
             for (dec in decorations) { dec.y += difference * dec.scrollSpeed; if (dec.y > screenHeight + 200f) { dec.y = -200f; dec.x = random.nextFloat() * screenWidth } }
             worldOffset += difference
             if (worldOffset > maxHeightReached) {
                 maxHeightReached = worldOffset
                 score = (maxHeightReached / 10f * selectedDifficulty.scrollSpeedMultiplier).toInt() + starBonusScore
-                savePersistentData()
             }
         }
     }
@@ -669,6 +783,17 @@ class DoodleJumpView(context: Context) : View(context) {
     private fun checkGameOver() { if (player.y > screenHeight + 100f) triggerDeath() }
 
     override fun onDraw(canvas: Canvas) {
+        if (gameState == DoodleGameState.HOME) {
+            drawMenuBackdrop(canvas)
+            if (isShopActive) drawShopOverlay(canvas) else drawHomeScreen(canvas)
+            return
+        }
+        if (gameState == DoodleGameState.SETTINGS) {
+            drawMenuBackdrop(canvas)
+            drawSettingsScreen(canvas)
+            return
+        }
+
         drawBackground(canvas)
         drawParallaxClouds(canvas)
         drawPlatforms(canvas)
@@ -681,12 +806,15 @@ class DoodleJumpView(context: Context) : View(context) {
         } else if (isShopActive) {
             drawShopOverlay(canvas)
         } else {
-            drawHUD(canvas)
-            when (gameState) {
-                DoodleGameState.READY -> drawReadyScreen(canvas)
-                DoodleGameState.PAUSED -> drawPauseScreen(canvas)
-                DoodleGameState.GAME_OVER -> drawGameOverScreen(canvas)
-                else -> {}
+            if (gameState == DoodleGameState.READY) {
+                drawReadyScreen(canvas)
+            } else {
+                drawHUD(canvas)
+                when (gameState) {
+                    DoodleGameState.PAUSED -> drawPauseScreen(canvas)
+                    DoodleGameState.GAME_OVER -> drawGameOverScreen(canvas)
+                    else -> {}
+                }
             }
         }
     }
@@ -826,6 +954,23 @@ class DoodleJumpView(context: Context) : View(context) {
         val jetLabel = if (isJetpackModeActive) "∞" else "x$jetpackCount"
         canvas.drawText(jetLabel, itemX + gap * 2 + iconSize + 5f, stripY + 33f, uiPaint)
 
+        if (jetpackCount > 0 && gameState == DoodleGameState.PLAYING) {
+            buttonPaint.style = Paint.Style.FILL
+            buttonPaint.color = Color.rgb(255, 145, 35)
+            canvas.drawRoundRect(jetpackActivateRect, 14f, 14f, buttonPaint)
+            buttonPaint.style = Paint.Style.STROKE
+            buttonPaint.strokeWidth = 2f
+            buttonPaint.color = Color.WHITE
+            canvas.drawRoundRect(jetpackActivateRect, 14f, 14f, buttonPaint)
+            buttonPaint.style = Paint.Style.FILL
+            uiPaint.textAlign = Paint.Align.CENTER
+            uiPaint.textSize = 20f
+            uiPaint.isFakeBoldText = true
+            uiPaint.color = Color.WHITE
+            canvas.drawText("USE 🚀  x$jetpackCount", jetpackActivateRect.centerX(), jetpackActivateRect.centerY() + 7f, uiPaint)
+            uiPaint.isFakeBoldText = false
+        }
+
         // Draw In-game Notification
         currentNotification?.let {
             uiPaint.textAlign = Paint.Align.CENTER
@@ -895,6 +1040,7 @@ class DoodleJumpView(context: Context) : View(context) {
             Triple("SHIELD", "Protection", 200),
             Triple("JETPACK", "Power Flight", 250)
         )
+        val ownedCounts = listOf(gemCount, heartCount, shieldCount, jetpackCount)
         val icons = listOf(gemBm, heartBm, shieldBm, rocketBm)
 
         val startY = shopPanelRect.top + 180f
@@ -918,12 +1064,13 @@ class DoodleJumpView(context: Context) : View(context) {
             uiPaint.textSize = 34f
             canvas.drawText(itemData[i].first, rect.left + 120f, rect.top + 45f, uiPaint)
             
-            uiPaint.textSize = 22f
+            uiPaint.textSize = 20f
             uiPaint.color = Color.argb(200, 255, 255, 255)
-            canvas.drawText(itemData[i].second, rect.left + 120f, rect.top + 75f, uiPaint)
-            
+            canvas.drawText(itemData[i].second, rect.left + 120f, rect.top + 72f, uiPaint)
+
+            uiPaint.textSize = 17f
             uiPaint.color = Color.rgb(255, 215, 0)
-            canvas.drawText("${itemData[i].third} Coins", rect.left + 120f, rect.top + 105f, uiPaint)
+            canvas.drawText("${itemData[i].third} Coins  •  Owned: ${ownedCounts[i]}", rect.left + 120f, rect.top + 105f, uiPaint)
 
             val buyBtn = RectF(rect.right - 150f, rect.centerY() - 35f, rect.right - 25f, rect.centerY() + 35f)
             buttonPaint.color = if (coinCount >= itemData[i].third) Color.rgb(76, 175, 80) else Color.GRAY
@@ -947,10 +1094,148 @@ class DoodleJumpView(context: Context) : View(context) {
         uiPaint.color = Color.BLACK; canvas.drawText("YES", continueRect.centerX(), continueRect.centerY() + 10f, uiPaint); uiPaint.color = Color.WHITE; canvas.drawText("TAP ELSEWHERE TO EXIT", screenWidth / 2f, screenHeight * 0.85f, uiPaint)
     }
 
+    private fun drawMenuBackdrop(canvas: Canvas) {
+        canvas.drawColor(Color.rgb(5, 8, 28))
+        val bitmap = menuSpaceBackground
+        if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
+            val srcRatio = bitmap.width.toFloat() / bitmap.height
+            val dstRatio = screenWidth / screenHeight
+            val src = if (srcRatio > dstRatio) {
+                val cropW = (bitmap.height * dstRatio).toInt().coerceAtLeast(1)
+                Rect((bitmap.width - cropW) / 2, 0, (bitmap.width + cropW) / 2, bitmap.height)
+            } else {
+                val cropH = (bitmap.width / dstRatio).toInt().coerceAtLeast(1)
+                Rect(0, (bitmap.height - cropH) / 2, bitmap.width, (bitmap.height + cropH) / 2)
+            }
+            canvas.drawBitmap(bitmap, src, RectF(0f, 0f, screenWidth, screenHeight), paint)
+        }
+        buttonPaint.style = Paint.Style.FILL
+        buttonPaint.color = Color.argb(105, 2, 5, 24)
+        canvas.drawRect(0f, 0f, screenWidth, screenHeight, buttonPaint)
+        // A subtle lower glow gives the menu depth without obscuring the supplied art.
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, screenHeight * 0.45f, 0f, screenHeight,
+                intArrayOf(Color.TRANSPARENT, Color.argb(115, 30, 35, 125)), null, Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, screenHeight * 0.45f, screenWidth, screenHeight, glow)
+    }
+
+    private fun drawMenuButton(canvas: Canvas, rect: RectF, label: String, accent: Int, subtitle: String? = null) {
+        buttonPaint.style = Paint.Style.FILL
+        buttonPaint.color = Color.argb(225, 13, 22, 52)
+        canvas.drawRoundRect(rect, 22f, 22f, buttonPaint)
+        buttonPaint.style = Paint.Style.STROKE
+        buttonPaint.strokeWidth = 2.5f
+        buttonPaint.color = accent
+        canvas.drawRoundRect(rect, 22f, 22f, buttonPaint)
+        buttonPaint.style = Paint.Style.FILL
+        uiPaint.textAlign = Paint.Align.CENTER
+        uiPaint.color = Color.WHITE
+        uiPaint.textSize = if (subtitle == null) 25f else 27f
+        uiPaint.isFakeBoldText = true
+        val baseline = if (subtitle == null) rect.centerY() + 9f else rect.centerY() - 3f
+        canvas.drawText(label, rect.centerX(), baseline, uiPaint)
+        if (subtitle != null) {
+            uiPaint.textSize = 13f
+            uiPaint.color = Color.rgb(185, 208, 255)
+            uiPaint.isFakeBoldText = false
+            canvas.drawText(subtitle, rect.centerX(), rect.centerY() + 21f, uiPaint)
+        }
+        uiPaint.isFakeBoldText = false
+    }
+
+    private fun drawHomeScreen(canvas: Canvas) {
+        uiPaint.textAlign = Paint.Align.CENTER
+        uiPaint.setShadowLayer(12f, 0f, 0f, Color.rgb(0, 190, 255))
+        uiPaint.color = Color.WHITE
+        uiPaint.textSize = (screenWidth * 0.105f).coerceIn(38f, 62f)
+        uiPaint.isFakeBoldText = true
+        canvas.drawText("DOODLE JUMP", screenWidth / 2f, screenHeight * 0.19f, uiPaint)
+        uiPaint.color = Color.rgb(105, 225, 255)
+        uiPaint.textSize = (screenWidth * 0.095f).coerceIn(34f, 56f)
+        canvas.drawText("ASTRO", screenWidth / 2f, screenHeight * 0.255f, uiPaint)
+        uiPaint.clearShadowLayer()
+        uiPaint.isFakeBoldText = false
+        uiPaint.color = Color.rgb(225, 235, 255)
+        uiPaint.textSize = 17f
+        canvas.drawText("A COSMIC ARCADE ADVENTURE", screenWidth / 2f, screenHeight * 0.30f, uiPaint)
+
+        val statsY = screenHeight * 0.385f
+        val statRect = RectF(screenWidth * 0.12f, statsY - 34f, screenWidth * 0.88f, statsY + 28f)
+        buttonPaint.color = Color.argb(180, 8, 15, 40)
+        canvas.drawRoundRect(statRect, 18f, 18f, buttonPaint)
+        uiPaint.textSize = 16f
+        uiPaint.color = Color.rgb(255, 225, 120)
+        canvas.drawText("COINS  $coinCount     •     GEMS  $gemCount", screenWidth / 2f, statsY - 5f, uiPaint)
+        uiPaint.textSize = 14f
+        uiPaint.color = Color.rgb(220, 232, 255)
+        canvas.drawText("HEARTS $heartCount  •  SHIELDS $shieldCount  •  JETPACKS $jetpackCount", screenWidth / 2f, statsY + 21f, uiPaint)
+        uiPaint.textSize = 15f
+        uiPaint.color = Color.WHITE
+        canvas.drawText("BEST  $highScore     •     ${selectedDifficulty.displayName}", screenWidth / 2f, screenHeight * 0.455f, uiPaint)
+
+        drawMenuButton(canvas, homePlayRect, "PLAY", Color.rgb(50, 220, 255), "START YOUR SPACE JOURNEY")
+        drawMenuButton(canvas, homeShopRect, "SPACE SHOP", Color.rgb(255, 194, 70))
+        drawMenuButton(canvas, homeSettingsRect, "SETTINGS", Color.rgb(183, 125, 255))
+        drawMenuButton(canvas, homeExitRect, "EXIT GAME", Color.rgb(255, 105, 125))
+
+        uiPaint.textSize = 13f
+        uiPaint.color = Color.rgb(190, 205, 235)
+        canvas.drawText("OFFLINE • SINGLE PLAYER", screenWidth / 2f, screenHeight * 0.965f, uiPaint)
+    }
+
+    private fun drawSettingsScreen(canvas: Canvas) {
+        uiPaint.textAlign = Paint.Align.CENTER
+        uiPaint.color = Color.WHITE
+        uiPaint.textSize = 42f
+        uiPaint.isFakeBoldText = true
+        canvas.drawText("SETTINGS", screenWidth / 2f, screenHeight * 0.25f, uiPaint)
+        uiPaint.isFakeBoldText = false
+        uiPaint.textSize = 17f
+        uiPaint.color = Color.rgb(200, 215, 245)
+        canvas.drawText("Customize your game experience", screenWidth / 2f, screenHeight * 0.30f, uiPaint)
+        drawAudioToggle(canvas, settingsMusicRect, "MUSIC", audio.musicEnabled)
+        drawAudioToggle(canvas, settingsEffectsRect, "SOUND EFFECTS", audio.effectsEnabled)
+        drawMenuButton(canvas, settingsBackRect, "BACK TO HOME", Color.rgb(50, 220, 255))
+    }
+
     private fun drawReadyScreen(canvas: Canvas) {
-        uiPaint.textAlign = Paint.Align.CENTER; uiPaint.color = Color.WHITE; uiPaint.setShadowLayer(5f, 3f, 3f, Color.BLACK); uiPaint.textSize = 52f; canvas.drawText("DOODLE JUMP", screenWidth / 2f, screenHeight * 0.28f, uiPaint)
-        uiPaint.textSize = 28f; canvas.drawText("SELECT DIFFICULTY & TAP TO JUMP", screenWidth / 2f, screenHeight * 0.36f, uiPaint); uiPaint.clearShadowLayer()
+        menuSpaceBackground?.let { bitmap ->
+            val srcRatio = bitmap.width.toFloat() / bitmap.height
+            val dstRatio = screenWidth / screenHeight
+            val src = if (srcRatio > dstRatio) {
+                val cropW = (bitmap.height * dstRatio).toInt()
+                Rect((bitmap.width - cropW) / 2, 0, (bitmap.width + cropW) / 2, bitmap.height)
+            } else {
+                val cropH = (bitmap.width / dstRatio).toInt()
+                Rect(0, (bitmap.height - cropH) / 2, bitmap.width, (bitmap.height + cropH) / 2)
+            }
+            canvas.drawBitmap(bitmap, src, RectF(0f, 0f, screenWidth, screenHeight), paint)
+            buttonPaint.color = Color.argb(72, 3, 8, 28)
+            canvas.drawRect(0f, 0f, screenWidth, screenHeight, buttonPaint)
+        }
+        uiPaint.textAlign = Paint.Align.CENTER; uiPaint.color = Color.WHITE; uiPaint.setShadowLayer(5f, 3f, 3f, Color.BLACK); uiPaint.textSize = 52f; canvas.drawText("DOODLE JUMP ASTRO", screenWidth / 2f, screenHeight * 0.28f, uiPaint)
+        uiPaint.textSize = 28f; canvas.drawText("SPACE ARCADE ADVENTURE", screenWidth / 2f, screenHeight * 0.36f, uiPaint); uiPaint.clearShadowLayer()
+        uiPaint.textSize = 20f
+        canvas.drawText("CHOOSE DIFFICULTY", screenWidth / 2f, screenHeight * 0.435f, uiPaint)
         drawDifficultyButton(canvas, easyRect, DoodleDifficulty.EASY); drawDifficultyButton(canvas, normalRect, DoodleDifficulty.NORMAL); drawDifficultyButton(canvas, hardRect, DoodleDifficulty.HARD); drawDifficultyButton(canvas, ultraRect, DoodleDifficulty.ULTRA_HARD)
+        drawMenuButton(canvas, readyStartRect, "START GAME", Color.rgb(50, 220, 255))
+        drawMenuButton(canvas, readyBackRect, "BACK", Color.rgb(180, 190, 220))
+    }
+
+    private fun drawAudioToggle(canvas: Canvas, rect: RectF, label: String, enabled: Boolean) {
+        buttonPaint.style = Paint.Style.FILL
+        buttonPaint.color = if (enabled) Color.argb(210, 13, 115, 145) else Color.argb(190, 65, 65, 80)
+        canvas.drawRoundRect(rect, 18f, 18f, buttonPaint)
+        buttonPaint.style = Paint.Style.STROKE
+        buttonPaint.strokeWidth = 2f
+        buttonPaint.color = Color.argb(220, 130, 235, 255)
+        canvas.drawRoundRect(rect, 18f, 18f, buttonPaint)
+        buttonPaint.style = Paint.Style.FILL
+        uiPaint.textAlign = Paint.Align.CENTER
+        uiPaint.textSize = 20f
+        uiPaint.color = Color.WHITE
+        canvas.drawText("$label: ${if (enabled) "ON" else "OFF"}", rect.centerX(), rect.centerY() + 7f, uiPaint)
     }
 
     private fun drawDifficultyButton(canvas: Canvas, rect: RectF, diff: DoodleDifficulty) {
@@ -981,7 +1266,7 @@ class DoodleJumpView(context: Context) : View(context) {
         val backMenuRect = RectF(restartPauseBtnRect.left, restartPauseBtnRect.bottom + 25f, restartPauseBtnRect.right, restartPauseBtnRect.bottom + 25f + 70f)
         buttonPaint.color = Color.rgb(100, 100, 100)
         canvas.drawRoundRect(backMenuRect, 15f, 15f, buttonPaint)
-        canvas.drawText("BACK TO PORTAL", backMenuRect.centerX(), backMenuRect.centerY() + 10f, uiPaint)
+        canvas.drawText("BACK TO HOME", backMenuRect.centerX(), backMenuRect.centerY() + 10f, uiPaint)
         uiPaint.isFakeBoldText = false
     }
 
@@ -990,21 +1275,35 @@ class DoodleJumpView(context: Context) : View(context) {
         if (score >= highScore && score > 0) { uiPaint.textSize = 34f; uiPaint.color = Color.rgb(255, 215, 0); canvas.drawText("★ NEW BEST! ★", screenWidth / 2f, screenHeight * 0.40f, uiPaint); uiPaint.color = Color.WHITE }
         uiPaint.textSize = 28f; canvas.drawText("Difficulty: ${selectedDifficulty.displayName}", screenWidth / 2f, screenHeight * 0.46f, uiPaint); canvas.drawText("Final Score: $score", screenWidth / 2f, screenHeight * 0.51f, uiPaint); canvas.drawText("Best: $highScore", screenWidth / 2f, screenHeight * 0.56f, uiPaint)
         uiPaint.clearShadowLayer(); buttonPaint.style = Paint.Style.FILL; buttonPaint.color = Color.WHITE; canvas.drawRoundRect(restartButton, 20f, 20f, buttonPaint); uiPaint.textSize = 28f; uiPaint.color = Color.DKGRAY; canvas.drawText("RESTART", restartButton.centerX(), restartButton.centerY() + 10f, uiPaint)
+        drawMenuButton(canvas, gameOverHomeRect, "HOME", Color.rgb(80, 205, 255))
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val x = event.x; val y = event.y
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            if (devButtonRect.contains(x, y)) { handleDevButtonTap(); return true }
+            if ((gameState == DoodleGameState.PLAYING || gameState == DoodleGameState.PAUSED || gameState == DoodleGameState.GAME_OVER) && devButtonRect.contains(x, y)) { handleDevButtonTap(); return true }
             
-            // Check visible BACK button
-            if (backButtonRect.contains(x, y)) {
-                (context as? android.app.Activity)?.finish()
+            // In-game BACK returns to the title screen instead of unexpectedly closing the app.
+            if ((gameState == DoodleGameState.PLAYING || gameState == DoodleGameState.READY || gameState == DoodleGameState.GAME_OVER) && backButtonRect.contains(x, y)) {
+                returnToHome()
                 return true
             }
 
             if (gameState == DoodleGameState.PLAYING && pauseButtonRect.contains(x, y)) {
                 pauseGame()
+                return true
+            }
+
+            if (gameState == DoodleGameState.PLAYING && jetpackCount > 0 && jetpackActivateRect.contains(x, y)) {
+                if (!isJetpackModeActive && player.jetpackTimer <= 0f && !player.isJetpackFlightActive) {
+                    jetpackCount--
+                    savePersistentData()
+                    player.activateJetpack(4f)
+                    showNotification("STORED JETPACK ACTIVATED! 🚀", true)
+                } else {
+                    showNotification("JETPACK ALREADY ACTIVE", false)
+                }
+                invalidate()
                 return true
             }
 
@@ -1022,7 +1321,7 @@ class DoodleJumpView(context: Context) : View(context) {
                 
                 val backMenuRect = RectF(restartPauseBtnRect.left, restartPauseBtnRect.bottom + 25f, restartPauseBtnRect.right, restartPauseBtnRect.bottom + 25f + 70f)
                 if (backMenuRect.contains(x, y)) {
-                    (context as? android.app.Activity)?.finish()
+                    returnToHome()
                     return true
                 }
                 
@@ -1058,31 +1357,66 @@ class DoodleJumpView(context: Context) : View(context) {
                 return true
             }
             if (isContinuePromptActive) {
-                if (continueRect.contains(x, y)) {
+                if (continueRect.contains(x, y) && gemCount > 0) {
                     gemCount--
                     savePersistentData()
                     isContinuePromptActive = false
                     findSafeRevivePlatform()
                     player.setInvincibility(3f)
+                    showNotification("GEM USED — CONTINUE!", true)
                     return true
                 }
                 isContinuePromptActive = false
                 gameState = DoodleGameState.GAME_OVER
+                audio.play("game_over")
                 return true
             }
             when (gameState) {
-                DoodleGameState.READY -> { if (shopButtonRect.contains(x, y)) { isShopActive = true; return true }
-                    when { easyRect.contains(x, y) -> { setSelectedDifficulty(DoodleDifficulty.EASY); invalidate(); return true }; normalRect.contains(x, y) -> { setSelectedDifficulty(
-                        DoodleDifficulty.NORMAL); invalidate(); return true }; hardRect.contains(x, y) -> { setSelectedDifficulty(
-                        DoodleDifficulty.HARD); invalidate(); return true }; ultraRect.contains(x, y) -> { setSelectedDifficulty(
-                        DoodleDifficulty.ULTRA_HARD); invalidate(); return true }; else -> { startNewGame(); gameState = DoodleGameState.PLAYING; lastFrameTime = System.nanoTime(); return true } }
+                DoodleGameState.HOME -> {
+                    if (homePlayRect.contains(x, y)) {
+                        audio.play("click")
+                        startNewGame()
+                        gameState = DoodleGameState.READY
+                        return true
+                    }
+                    if (homeShopRect.contains(x, y)) { isShopActive = true; audio.play("click"); invalidate(); return true }
+                    if (homeSettingsRect.contains(x, y)) { gameState = DoodleGameState.SETTINGS; audio.play("click"); invalidate(); return true }
+                    if (homeExitRect.contains(x, y)) { audio.play("click"); (context as? android.app.Activity)?.finish(); return true }
                 }
-                DoodleGameState.GAME_OVER -> { if (restartButton.contains(x, y)) { startNewGame(); gameState = DoodleGameState.PLAYING; lastFrameTime = System.nanoTime(); return true } }
+                DoodleGameState.SETTINGS -> {
+                    if (settingsMusicRect.contains(x, y)) { audio.toggleMusic(); audio.play("click"); invalidate(); return true }
+                    if (settingsEffectsRect.contains(x, y)) { audio.toggleEffects(); audio.play("click"); invalidate(); return true }
+                    if (settingsBackRect.contains(x, y)) { gameState = DoodleGameState.HOME; audio.play("click"); invalidate(); return true }
+                }
+                DoodleGameState.READY -> {
+                    if (readyStartRect.contains(x, y)) { audio.play("click"); startNewGame(); gameState = DoodleGameState.PLAYING; lastFrameTime = System.nanoTime(); return true }
+                    if (readyBackRect.contains(x, y)) { gameState = DoodleGameState.HOME; audio.play("click"); invalidate(); return true }
+                    when {
+                        easyRect.contains(x, y) -> setSelectedDifficulty(DoodleDifficulty.EASY)
+                        normalRect.contains(x, y) -> setSelectedDifficulty(DoodleDifficulty.NORMAL)
+                        hardRect.contains(x, y) -> setSelectedDifficulty(DoodleDifficulty.HARD)
+                        ultraRect.contains(x, y) -> setSelectedDifficulty(DoodleDifficulty.ULTRA_HARD)
+                        else -> return true
+                    }
+                    audio.play("click"); invalidate(); return true
+                }
+                DoodleGameState.GAME_OVER -> {
+                    if (restartButton.contains(x, y)) { startNewGame(); gameState = DoodleGameState.PLAYING; lastFrameTime = System.nanoTime(); return true }
+                    if (gameOverHomeRect.contains(x, y)) { returnToHome(); return true }
+                }
                 DoodleGameState.PLAYING -> { if (x < screenWidth / 2f) leftPressed = true else rightPressed = true }
                 DoodleGameState.PAUSED -> resumeGame()
             }
         }
-        if (event.actionMasked == MotionEvent.ACTION_MOVE && gameState == DoodleGameState.PLAYING) { leftPressed = (x < screenWidth / 2f); rightPressed = (x >= screenWidth / 2f) }
+        if (event.actionMasked == MotionEvent.ACTION_MOVE && gameState == DoodleGameState.PLAYING) {
+            if (jetpackCount > 0 && jetpackActivateRect.contains(x, y)) {
+                leftPressed = false
+                rightPressed = false
+            } else {
+                leftPressed = (x < screenWidth / 2f)
+                rightPressed = (x >= screenWidth / 2f)
+            }
+        }
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) { leftPressed = false; rightPressed = false }
         return true
     }
@@ -1092,6 +1426,7 @@ class DoodleJumpView(context: Context) : View(context) {
     private fun processShopPurchase(index: Int) {
         val prices = listOf(100, 150, 200, 250)
         val names = listOf("Gem 💎", "Heart ❤️", "Shield 🛡️", "Jetpack 🚀")
+        if (index !in prices.indices) return
         val price = prices[index]
 
         if (coinCount >= price) {
@@ -1103,7 +1438,8 @@ class DoodleJumpView(context: Context) : View(context) {
                 3 -> jetpackCount++
             }
             savePersistentData()
-            android.widget.Toast.makeText(context, "${names[index]} purchased! Coins: $coinCount", android.widget.Toast.LENGTH_SHORT).show()
+            val purchaseMessage = if (index == 3) "Jetpack purchased and stored! x$jetpackCount" else "${names[index]} purchased! Coins: $coinCount"
+            android.widget.Toast.makeText(context, "$purchaseMessage  •  Coins: $coinCount", android.widget.Toast.LENGTH_SHORT).show()
         } else {
             android.widget.Toast.makeText(context, "Not enough coins! 🪙", android.widget.Toast.LENGTH_SHORT).show()
         }
@@ -1129,6 +1465,10 @@ class DoodleJumpView(context: Context) : View(context) {
         val ex = AssetUsageTracker.exercisedAssets.size; val d = AssetUsageTracker.discoveredAssets.size
         android.util.Log.d("DoodleAudit", "Audit: $ex / $d exercised."); removeCallbacks(gameLoop); super.onDetachedFromWindow()
     }
+    fun pauseAudio() = audio.pauseMusic()
+    fun resumeAudio() = audio.resumeMusic()
+    fun releaseAudio() = audio.release()
+
     fun pauseGame() { if (gameState == DoodleGameState.PLAYING) gameState = DoodleGameState.PAUSED; leftPressed = false; rightPressed = false }
     fun resumeGame() {
         if (gameState == DoodleGameState.PAUSED) gameState = DoodleGameState.PLAYING
