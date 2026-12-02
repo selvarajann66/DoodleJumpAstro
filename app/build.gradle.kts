@@ -1,3 +1,11 @@
+import java.util.Properties
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(keystorePropertiesFile.inputStream())
+}
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -22,10 +30,12 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("../release-key.keystore")
-            storePassword = "doodlejump123"
-            keyAlias = "doodlejump"
-            keyPassword = "doodlejump123"
+            storeFile = rootProject.file(
+                keystoreProperties.getProperty("storeFile", "../release-key.keystore")
+            )
+            storePassword = keystoreProperties.getProperty("storePassword")
+            keyAlias = keystoreProperties.getProperty("keyAlias")
+            keyPassword = keystoreProperties.getProperty("keyPassword")
         }
     }
 
