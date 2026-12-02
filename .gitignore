@@ -17,4 +17,6 @@ captures/
 
 # Operating system
 .DS_Store
-Thumbs.db
+Thumbs.dbrelease-key.keystore
+
+release-key.keystore

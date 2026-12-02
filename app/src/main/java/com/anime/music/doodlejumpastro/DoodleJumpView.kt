@@ -222,7 +222,7 @@ class DoodleJumpView(context: Context) : View(context) {
     private fun loadAllAssets() {
         // Environment & Decoration (14)
         backgroundCity = loadBitmap("doodle_jump/environment/space_city.png")
-        menuSpaceBackground = loadBitmap("doodle_jump/environment/menu_space.png")
+        menuSpaceBackground = loadBitmap("doodle_jump/environment/menu_space.jpg")
         backgroundMountain = loadBitmap("doodle_jump/environment/mountain.png")
         moonBm = loadBitmap("doodle_jump/environment/moon.png")
         cloudLargeBm = loadBitmap("doodle_jump/environment/cloud_large.png")
